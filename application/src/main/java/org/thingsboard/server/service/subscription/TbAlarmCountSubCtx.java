@@ -84,6 +84,7 @@ public class TbAlarmCountSubCtx extends TbAbstractEntityQuerySubCtx<AlarmCountQu
 
     @Override
     public void clearSubscriptions() {
+        super.clearSubscriptions();
         clearAlarmSubscriptions();
     }
 
@@ -206,7 +207,7 @@ public class TbAlarmCountSubCtx extends TbAbstractEntityQuerySubCtx<AlarmCountQu
                 .entityId(entityId)
                 .updateProcessor((sub, update) -> fetchAlarmCount())
                 .build();
-        localSubscriptionService.addSubscription(subscription, sessionRef);
+        registerSubscription(subscription);
     }
 
     public void clearAlarmSubscriptions() {
