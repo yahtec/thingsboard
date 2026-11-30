@@ -268,12 +268,8 @@ public class DefaultGitRepositoryService implements GitRepositoryService {
 
     private GitRepository openOrCloneRepository(TenantId tenantId, RepositorySettings settings, boolean fetch) throws Exception {
         log.debug("[{}] Init tenant repository started.", tenantId);
-        String childName = settings.isLocalOnly() ? "local_" + sanitizeDirSegment(settings.getRepositoryUri()) : tenantId.getId().toString();
-        Path base = Path.of(repositoriesFolder).toAbsolutePath().normalize();
-        Path repositoryDirectory = base.resolve(childName).normalize();
-        if (!repositoryDirectory.startsWith(base)) {
-            throw new IllegalArgumentException("Repository directory escapes the configured repositoriesFolder");
-        }
+        String directoryName = settings.isLocalOnly() ? "local_" + sanitizeDirSegment(settings.getRepositoryUri()) : tenantId.getId().toString();
+        Path repositoryDirectory = GitRepository.resolveDirectory(repositoriesFolder, directoryName);
         GitRepository repository = GitRepository.openOrClone(repositoryDirectory, settings, fetch);
         repositories.put(tenantId, repository);
         log.debug("[{}] Init tenant repository completed.", tenantId);
