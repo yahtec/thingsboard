@@ -16,10 +16,12 @@ import org.thingsboard.server.common.data.exception.ThingsboardException;
 import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.TenantId;
 import org.thingsboard.server.common.data.id.UserId;
+import org.thingsboard.server.common.data.security.Authority;
 import org.thingsboard.server.common.data.security.UserCredentials;
 import org.thingsboard.server.dao.user.UserService;
 import org.thingsboard.server.queue.util.TbCoreComponent;
 import org.thingsboard.server.service.entitiy.AbstractTbEntityService;
+import org.thingsboard.server.service.security.scope.PortfolioAccess;
 import org.thingsboard.server.service.security.system.SystemSecurityService;
 
 @Service
@@ -37,6 +39,10 @@ public class DefaultUserService extends AbstractTbEntityService implements TbUse
                      HttpServletRequest request, User user) throws ThingsboardException {
         ActionType actionType = tbUser.getId() == null ? ActionType.ADDED : ActionType.UPDATED;
         try {
+            // Yahtec : un compte client modifie sa fiche, pas son rôle de portefeuille.
+            if (tbUser.getId() != null && user != null && user.getAuthority() == Authority.CUSTOMER_USER) {
+                PortfolioAccess.keepRole(checkNotNull(userService.findUserById(tenantId, tbUser.getId())), tbUser);
+            }
             boolean sendEmail = tbUser.getId() == null && sendActivationMail;
             User savedUser = checkNotNull(userService.saveUser(tenantId, tbUser));
             if (sendEmail) {

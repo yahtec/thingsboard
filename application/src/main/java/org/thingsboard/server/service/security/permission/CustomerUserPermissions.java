@@ -176,6 +176,11 @@ public class CustomerUserPermissions extends AbstractPermissions {
                 return true;
             }
 
+            // Yahtec : les attributs d'un compte sont posés par l'administration, pas par son titulaire.
+            if (Operation.WRITE_ATTRIBUTES.equals(operation)) {
+                return false;
+            }
+
             return user.getId().equals(userId);
         }
 

@@ -31,6 +31,7 @@ import org.thingsboard.server.common.data.security.Authority;
 import org.thingsboard.server.dao.service.DaoSqlTest;
 import org.thingsboard.server.service.security.scope.PortfolioAccess;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -178,5 +179,31 @@ public class AccessScopeUnitAccessControllerTest extends AbstractControllerTest 
         doGet("/api/device/" + deviceAId.getId().toString() + "/credentials")
                 .andExpect(status().isForbidden())
                 .andExpect(statusReason(containsString(msgErrorPermission)));
+    }
+
+    // ── Un compte client modifie sa fiche, jamais ses droits.
+
+    @Test
+    public void partyUserKeepsRoleWhenSavingOwnProfile() throws Exception {
+        loginUser(PARTY_USER_EMAIL, PARTY_USER_PASSWORD);
+
+        User self = doGet("/api/auth/user", User.class);
+        ObjectNode info = (ObjectNode) self.getAdditionalInfo();
+        info.put(PortfolioAccess.ROLE_FIELD, "STAFF");
+        info.put("defaultDashboardFullscreen", true);
+        self.setAdditionalInfo(info);
+        User saved = doPost("/api/user", self, User.class);
+
+        assertThat(saved.getAdditionalInfo().get(PortfolioAccess.ROLE_FIELD).asText()).isEqualTo("PARTY");
+        assertThat(saved.getAdditionalInfo().get("defaultDashboardFullscreen").asBoolean()).isTrue();
+        doGet("/api/device/" + deviceBId.getId().toString()).andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void partyUserCannotWriteOwnAttributes() throws Exception {
+        loginUser(PARTY_USER_EMAIL, PARTY_USER_PASSWORD);
+
+        doPostAsync("/api/plugins/telemetry/USER/" + partyUser.getId() + "/SERVER_SCOPE",
+                "{\"attr\": true}", String.class, status().isForbidden());
     }
 }

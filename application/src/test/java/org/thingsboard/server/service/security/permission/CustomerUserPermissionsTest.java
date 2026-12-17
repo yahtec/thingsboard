@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.thingsboard.server.common.data.Customer;
 import org.thingsboard.server.common.data.Device;
+import org.thingsboard.server.common.data.User;
 import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.DeviceId;
 import org.thingsboard.server.common.data.id.TenantId;
@@ -184,5 +185,19 @@ class CustomerUserPermissionsTest {
 
         // Aucune opération d'écriture n'est enregistrée sur le checker CUSTOMER → refus.
         assertThat(customerChecker().hasPermission(user, Operation.WRITE, site, siteEntity)).isFalse();
+    }
+
+    // Les attributs d'un compte sont posés par l'administration : son titulaire les lit,
+    // sans pouvoir les écrire. Il garde la main sur sa fiche (nom, langue, mot de passe).
+    @Test
+    @SuppressWarnings("unchecked")
+    void customerUserCannotWriteOwnAttributes() {
+        SecurityUser user = customerUser(new CustomerId(UUID.randomUUID()));
+        User self = new User(user);
+        PermissionChecker checker = permissions.getPermissionChecker(Resource.USER).orElseThrow();
+
+        assertThat(checker.hasPermission(user, Operation.WRITE_ATTRIBUTES, self.getId(), self)).isFalse();
+        assertThat(checker.hasPermission(user, Operation.READ_ATTRIBUTES, self.getId(), self)).isTrue();
+        assertThat(checker.hasPermission(user, Operation.WRITE, self.getId(), self)).isTrue();
     }
 }

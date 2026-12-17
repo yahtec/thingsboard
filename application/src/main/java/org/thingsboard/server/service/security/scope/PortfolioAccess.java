@@ -16,6 +16,8 @@
 package org.thingsboard.server.service.security.scope;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.thingsboard.common.util.JacksonUtil;
 import org.thingsboard.server.common.data.User;
 import org.thingsboard.server.common.data.relation.RelationTypeGroup;
 
@@ -44,5 +46,17 @@ public final class PortfolioAccess {
             }
         }
         return Role.LEGACY;
+    }
+
+    /** Remet dans {@code updated} le rôle enregistré dans {@code current}, ou l'absence de rôle. */
+    public static void keepRole(User current, User updated) {
+        JsonNode role = current.getAdditionalInfo() == null ? null : current.getAdditionalInfo().get(ROLE_FIELD);
+        ObjectNode info = updated.getAdditionalInfo() instanceof ObjectNode sent ? sent : JacksonUtil.newObjectNode();
+        if (role == null) {
+            info.remove(ROLE_FIELD);
+        } else {
+            info.set(ROLE_FIELD, role);
+        }
+        updated.setAdditionalInfo(info);
     }
 }
