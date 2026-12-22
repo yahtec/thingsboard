@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -96,9 +97,16 @@ class DefaultTbEntityDataSubscriptionServiceAlarmStatusScopeTest {
         return u;
     }
 
+    /**
+     * Session ouverte : le service n'enregistre une souscription que pour une session connue. Stub
+     * lenient car les refus ne vont pas jusque-la, mais ils doivent venir du scope et non d'une
+     * session absente.
+     */
     private WebSocketSessionRef session(SecurityUser u) {
+        String sessionId = "session-" + UUID.randomUUID();
+        lenient().when(wsService.hasSession(sessionId)).thenReturn(true);
         return WebSocketSessionRef.builder()
-                .sessionId("session-" + UUID.randomUUID())
+                .sessionId(sessionId)
                 .securityCtx(u)
                 .build();
     }
