@@ -55,6 +55,7 @@ public class DefaultUserAuthDetailsCache implements UserAuthDetailsCache {
         return cache.get(userId, id -> userService.findUserAuthDetailsByUserId(tenantId, id));
     }
 
+    @Override
     public void evict(UserId userId) {
         cache.invalidate(userId);
         log.trace("Evicted record for user {} from cache", userId);

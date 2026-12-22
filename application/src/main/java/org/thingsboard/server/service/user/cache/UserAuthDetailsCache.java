@@ -10,4 +10,6 @@ public interface UserAuthDetailsCache {
 
     UserAuthDetails getUserAuthDetails(TenantId tenantId, UserId userId);
 
+    void evict(UserId userId);
+
 }

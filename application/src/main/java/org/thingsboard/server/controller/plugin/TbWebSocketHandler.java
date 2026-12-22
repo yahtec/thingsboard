@@ -70,6 +70,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Predicate;
 
 import static org.thingsboard.server.service.ws.DefaultWebSocketService.NUMBER_OF_PING_ATTEMPTS;
 
@@ -555,6 +556,20 @@ public class TbWebSocketHandler extends TextWebSocketHandler implements WebSocke
             }
         }
         return false;
+    }
+
+    @Override
+    public void closeSessions(Predicate<SecurityUser> filter, CloseStatus reason) {
+        for (SessionMetaData sessionMd : internalSessionMap.values()) {
+            if (filter.test(sessionMd.sessionRef.getSecurityCtx())) {
+                log.info("{} Closing session: {}", sessionMd.sessionRef, reason);
+                try {
+                    sessionMd.closeSession(reason);
+                } catch (RuntimeException e) {
+                    log.warn("{} Failed to close session", sessionMd.sessionRef, e);
+                }
+            }
+        }
     }
 
     private boolean checkLimits(WebSocketSession session, WebSocketSessionRef sessionRef) throws IOException {

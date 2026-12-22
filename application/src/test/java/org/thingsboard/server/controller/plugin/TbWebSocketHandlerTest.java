@@ -22,13 +22,17 @@ import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.EntityId;
 import org.thingsboard.server.common.data.id.TenantId;
 import org.thingsboard.server.common.data.id.UserId;
+import org.thingsboard.server.common.data.security.Authority;
 import org.thingsboard.server.dao.tenant.TbTenantProfileCache;
+import org.thingsboard.server.service.security.auth.jwt.JwtAuthenticationProvider;
 import org.thingsboard.server.service.security.model.SecurityUser;
 import org.thingsboard.server.service.security.model.UserPrincipal;
+import org.thingsboard.server.service.ws.WebSocketService;
 import org.thingsboard.server.service.ws.WebSocketSessionRef;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.net.URI;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
@@ -51,6 +55,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -226,6 +231,32 @@ class TbWebSocketHandlerTest {
         NativeWebSocketSession overLimit = mockWsSession("t1-over");
         assertThat((boolean) checkLimits.invoke(wsHandler, overLimit, mockPublicSessionRef(tenant1))).isFalse();
         verify(overLimit).close(CloseStatus.POLICY_VIOLATION.withReason("Max public user sessions limit reached"));
+    }
+
+    @Test
+    void closeSessions_closeFailureDoesNotProtectTheOtherSessions() throws Exception {
+        TbWebSocketHandler handler = new TbWebSocketHandler();
+        JwtAuthenticationProvider authenticationProvider = mock(JwtAuthenticationProvider.class);
+        SecurityUser user = new SecurityUser(new UserId(UUID.randomUUID()));
+        user.setTenantId(TenantId.fromUUID(UUID.randomUUID()));
+        user.setAuthority(Authority.CUSTOMER_USER);
+        willReturn(user).given(authenticationProvider).authenticate("jwt");
+        ReflectionTestUtils.setField(handler, "authenticationProvider", authenticationProvider);
+        ReflectionTestUtils.setField(handler, "tenantProfileCache", mock(TbTenantProfileCache.class));
+        ReflectionTestUtils.setField(handler, "webSocketService", mock(WebSocketService.class));
+        List<NativeWebSocketSession> sessions = IntStream.range(0, 3).mapToObj(i -> mockWsSession("s-" + i)).toList();
+        for (NativeWebSocketSession s : sessions) {
+            willReturn(nativeSession).given(s).getNativeSession(Session.class);
+            willReturn(URI.create("ws://localhost/api/ws?token=jwt")).given(s).getUri();
+            willThrow(new IllegalStateException("broken socket")).given(s).close(any());
+            handler.afterConnectionEstablished(s);
+        }
+
+        handler.closeSessions(user::equals, CloseStatus.SERVICE_RESTARTED);
+
+        for (NativeWebSocketSession s : sessions) {
+            verify(s).close(CloseStatus.SERVICE_RESTARTED);
+        }
     }
 
     private NativeWebSocketSession mockWsSession(String id) {

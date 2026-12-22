@@ -5,6 +5,8 @@ package org.thingsboard.server.service.security.auth;
 import io.jsonwebtoken.Claims;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.thingsboard.server.cache.TbTransactionalCache;
 import org.thingsboard.server.common.data.StringUtils;
@@ -27,6 +29,8 @@ public class DefaultTokenOutdatingService implements TokenOutdatingService {
         this.tokenFactory = tokenFactory;
     }
 
+    // Yahtec : avant WebSocketSessionRevocationListener, pour qu'une reconnexion immediate soit refusee.
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     @EventListener(classes = UserAuthDataChangedEvent.class)
     public void onUserAuthDataChanged(UserAuthDataChangedEvent event) {
         if (StringUtils.hasText(event.getId())) {
