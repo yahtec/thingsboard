@@ -24,6 +24,8 @@ import org.thingsboard.server.service.entitiy.AbstractTbEntityService;
 import org.thingsboard.server.service.security.scope.PortfolioAccess;
 import org.thingsboard.server.service.security.system.SystemSecurityService;
 
+import java.util.Objects;
+
 @Service
 @TbCoreComponent
 @AllArgsConstructor
@@ -42,6 +44,13 @@ public class DefaultUserService extends AbstractTbEntityService implements TbUse
             // Yahtec : un compte client modifie sa fiche, pas son rôle de portefeuille.
             if (tbUser.getId() != null && user != null && user.getAuthority() == Authority.CUSTOMER_USER) {
                 PortfolioAccess.keepRole(checkNotNull(userService.findUserById(tenantId, tbUser.getId())), tbUser);
+            }
+            // Yahtec : l'adresse est l'identifiant de connexion et reçoit le lien « mot de passe oublié ». Une session
+            // ouverte ne suffit pas pour changer la sienne ; la page « Mon profil » (tb-notify) vérifie le mot de passe.
+            if (tbUser.getId() != null && user != null && tbUser.getId().equals(user.getId())
+                    && !Objects.equals(checkNotNull(userService.findUserById(tenantId, tbUser.getId())).getEmail(), tbUser.getEmail())) {
+                throw new ThingsboardException("Votre adresse mail se change dans « Mon profil », avec votre mot de passe actuel.",
+                        ThingsboardErrorCode.BAD_REQUEST_PARAMS);
             }
             boolean sendEmail = tbUser.getId() == null && sendActivationMail;
             User savedUser = checkNotNull(userService.saveUser(tenantId, tbUser));
